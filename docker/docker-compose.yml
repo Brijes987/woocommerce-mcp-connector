@@ -1,0 +1,45 @@
+# Local WordPress + WooCommerce for live testing. FAKE data only. Not for production.
+# Usage (from repo root):
+#   docker compose -f docker/docker-compose.yml up -d
+#   bash scripts/setup_woocommerce.sh        # installs WooCommerce, seeds data, creates a READ key
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp_local_only
+      MARIADB_ROOT_PASSWORD: root_local_only
+    volumes: [dbdata:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:6-php8.2-apache
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8080:80"]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp_local_only
+    volumes: [wpdata:/var/www/html]
+
+  wpcli:
+    image: wordpress:cli-php8.2
+    profiles: ["tools"]
+    depends_on: [wordpress]
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp_local_only
+    volumes: [wpdata:/var/www/html]
+
+volumes:
+  dbdata:
+  wpdata:
