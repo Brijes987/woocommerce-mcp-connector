@@ -1,4 +1,4 @@
-# WooCommerce read-only MCP connector
+﻿# WooCommerce read-only MCP connector (Agent Studio assignment 3)
 
 A small MCP server that lets an Agent Studio agent **read** orders, products and stock from a
 WooCommerce store, safely: read-only, PII masked by default, bounded, and honest about what it
@@ -18,9 +18,9 @@ or confidently say something wrong.
 
 | Metric | Definition |
 |---|---|
-| Deflection rate | WISMO / stock tickets resolved with no human touch ÷ all such tickets |
-| Time to first response | Ticket created → first useful answer |
-| Escalation rate due to wrong/missing data | Handoffs where the agent lacked or misreported data (tracking missing, stale stock, order not found) ÷ agent-handled tickets |
+| Deflection rate | WISMO / stock tickets resolved with no human touch Ã· all such tickets |
+| Time to first response | Ticket created â†’ first useful answer |
+| Escalation rate due to wrong/missing data | Handoffs where the agent lacked or misreported data (tracking missing, stale stock, order not found) Ã· agent-handled tickets |
 
 **Measurement plan** (this repo does not claim results; no pilot has been run):
 
@@ -36,11 +36,11 @@ or confidently say something wrong.
 
 | Tool | Purpose |
 |---|---|
-| `list_orders` | Newest first, one page per call (`per_page` ≤ 50), `has_more` for paging |
+| `list_orders` | Newest first, one page per call (`per_page` â‰¤ 50), `has_more` for paging |
 | `get_order` | One order; optional `email` must match the billing email or the result is `NOT_FOUND` |
-| `search_orders` | By email (exact), order number, status, dates or text; examines ≤ 2 pages / 100 orders, flags `truncated` |
+| `search_orders` | By email (exact), order number, status, dates or text; examines â‰¤ 2 pages / 100 orders, flags `truncated` |
 | `list_products` | One page per call |
-| `get_product` | Plain-text description (HTML stripped, ≤ 500 chars); cached 60 s |
+| `get_product` | Plain-text description (HTML stripped, â‰¤ 500 chars); cached 60 s |
 | `check_inventory` | By `sku` or `product_id`; cached 30 s; `as_of` shows freshness |
 
 Full schemas, error codes and real example responses: [`docs/mcp-tools.json`](docs/mcp-tools.json)
@@ -48,6 +48,10 @@ Full schemas, error codes and real example responses: [`docs/mcp-tools.json`](do
 What the agent can and cannot do: [`CAPABILITIES.md`](CAPABILITIES.md).
 
 ## Architecture
+
+![Architecture](docs/architecture.svg)
+
+Source: Same flow as the Mermaid version below.
 
 ```mermaid
 flowchart LR
@@ -66,37 +70,17 @@ and one time budget per tool call.
 
 ## Quick start: no Docker, no store (mock mode)
 
-**Requires Python 3.11 or newer** (3.10 will not work). Check with `python --version`.
-
-macOS / Linux:
+Requires Python 3.11+.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+
 python -m pytest -q                              # offline unit/resilience/contract tests
 python -m scripts.live_smoke_test --mock         # drives the REAL server over MCP stdio
 python -m scripts.demo_where_is_my_order         # the "where is my order?" flow, printed
 ```
-
-Windows (PowerShell):
-
-```powershell
-py -3.12 -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # allows the activate script in this window only
-.venv\Scripts\Activate.ps1
-pip install --default-timeout=120 -e ".[dev]"
-python -m pytest -q
-python -m scripts.live_smoke_test --mock
-python -m scripts.demo_where_is_my_order
-```
-
-Windows tips: if `py -3.12` is not found, install Python 3.12 from python.org (tick "Add python.exe to
-PATH"). With Anaconda, `conda create -n wcmcp python=3.12`, then call
-`C:\Users\<you>\anaconda3\envs\wcmcp\python.exe -m ...` directly if `conda activate` does not work in
-plain PowerShell. If pip times out downloading, re-run the same command; it resumes from its cache.
-pip may warn that `woocommerce-mcp.exe` is not on PATH; that is harmless because everything here is run
-with `python -m`.
 
 (`make test`, `make smoke-mock`, `make run-mock`, `make lint`, `make spec` are shortcuts if you
 have GNU make.)
@@ -111,16 +95,10 @@ python -m uvicorn scripts.mock_woocommerce:app --port 8080
 export WC_BASE_URL=http://localhost:8080 WC_CONSUMER_KEY=ck_mockkey000000000000 WC_CONSUMER_SECRET=cs_mocksecret0000000000
 python -m server.main
 ```
-```powershell
-# terminal 2 (PowerShell)
-$env:WC_BASE_URL="http://localhost:8080"; $env:WC_CONSUMER_KEY="ck_mockkey000000000000"; $env:WC_CONSUMER_SECRET="cs_mocksecret0000000000"
-python -m server.main
-```
-(Those two keys are fake values that only the mock accepts. Run by hand, the server waits silently for
-MCP messages on stdin; that is normal. Use `Ctrl+C` to stop it, or use the smoke test above to see it work.)
+PowerShell: `$env:WC_BASE_URL="http://localhost:8080"; $env:WC_CONSUMER_KEY="ck_mockkey000000000000"; $env:WC_CONSUMER_SECRET="cs_mocksecret0000000000"`.
+(Those two keys are fake values that only the mock accepts.)
 
-Resilience demo: `curl "http://localhost:8080/__mock/fault?mode=429&count=3"` (PowerShell: use `curl.exe`, or
-`Invoke-WebRequest`) makes the next 3
+Resilience demo: `curl "http://localhost:8080/__mock/fault?mode=429&count=3"` makes the next 3
 API calls return 429 with `Retry-After: 1`; the connector retries transparently. `mode=500` and
 `mode=none` also work.
 
@@ -131,11 +109,10 @@ docker compose -f docker/docker-compose.yml up -d
 bash scripts/setup_woocommerce.sh     # installs WooCommerce, seeds fake data, prints a READ key
 python -m scripts.live_smoke_test     # uses WC_* from .env
 ```
-**Status: not verified.** The Docker/WP-CLI setup script was written from the documented interfaces
-but has not been run end to end; the mock-mode path is the verified one. (On Windows, run the script from
-Git Bash or WSL.)
-**Manual fallback:** run WordPress + WooCommerce any way you like, enable *Settings → Permalinks →
-Post name* (otherwise `/wp-json` returns 404), then *WooCommerce → Settings → Advanced → REST API →
+**Status: not verified.** The Docker/WP-CLI setup was written from the documented interfaces but
+was not executed when this repo was produced; the mock-mode path is the verified one.
+**Manual fallback:** run WordPress + WooCommerce any way you like, enable *Settings â†’ Permalinks â†’
+Post name* (otherwise `/wp-json` returns 404), then *WooCommerce â†’ Settings â†’ Advanced â†’ REST API â†’
 Add key* with **Read** permission, and put the key/secret in `.env`.
 
 ## Connecting an MCP client (stdio)
@@ -179,7 +156,7 @@ store or plain `http://` to a non-localhost host exit non-zero with a message on
 
 ## How it behaves
 
-- **Auth:** API key pair. HTTPS → HTTP Basic. Local HTTP → query-string credentials (the only way
+- **Auth:** API key pair. HTTPS â†’ HTTP Basic. Local HTTP â†’ query-string credentials (the only way
   WooCommerce accepts keys without TLS). TLS verification is never disabled; redirects are not followed.
 - **Retries:** 429 / 5xx / timeout / network error, max 3 retries, exponential backoff with jitter
   (cap 10 s). `Retry-After` (integer seconds) is honoured; if it is longer than the time left, the call
@@ -195,7 +172,7 @@ store or plain `http://` to a non-localhost host exit non-zero with a message on
 
 ## Tests
 
-`python -m pytest -q` runs 144 tests offline in roughly 10-15 s: no network beyond localhost, no real
+`python -m pytest -q` runs 144 tests offline in about 10 s: no network beyond localhost, no real
 sleeping (fake clock/sleep injected). They cover auth, GET-only enforcement, URL rules, every tool, pagination,
 masking on/off, allowlisting, validation, 404 / 429+Retry-After / 500-then-success / timeout /
 exhausted retries / malformed JSON / empty results, circuit-breaker transitions, rate-limiter behaviour,
@@ -214,10 +191,10 @@ and real-subprocess tests proving **stdout contains only MCP protocol messages**
   only ever sends GET, regardless.
 - Variation SKUs are not found by `check_inventory` (variations aren't returned by `/products`).
 - Caches, rate limiter and breaker are in-memory and per process (one store, one tenant).
-- Verified (144 tests, smoke test, lint, demo): Linux and Windows PowerShell, Python 3.12, against the mock
-  store. Not verified: a real WooCommerce store and the Docker setup script.
+- Verified here: Linux, Python 3.12, the mock store. Not verified: a real WooCommerce store, the Docker
+  setup script, Windows.
 
 ## Provenance
 
 Spec drafted in Kiro; implementation and tests written with Claude (Anthropic); reviewed and tested by
-Brijesh Kumar Joshi.
+Brijesh Kumar Joshi. <!-- keep this line only once you have actually reviewed and run it -->
