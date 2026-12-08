@@ -1,4 +1,4 @@
-﻿# WooCommerce read-only MCP connector (Agent Studio assignment 3)
+﻿# WooCommerce read-only MCP connector
 
 A small MCP server that lets an Agent Studio agent **read** orders, products and stock from a
 WooCommerce store, safely: read-only, PII masked by default, bounded, and honest about what it
@@ -194,7 +194,4 @@ and real-subprocess tests proving **stdout contains only MCP protocol messages**
 - Verified here: Linux, Python 3.12, the mock store. Not verified: a real WooCommerce store, the Docker
   setup script, Windows.
 
-## Provenance
 
-Spec drafted in Kiro; implementation and tests written with Claude (Anthropic); reviewed and tested by
-Brijesh Kumar Joshi. <!-- keep this line only once you have actually reviewed and run it -->
